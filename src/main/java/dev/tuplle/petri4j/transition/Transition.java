@@ -49,7 +49,6 @@ public class Transition extends Node {
     }
 
     public boolean test() {
-        if (inputArcs.isEmpty()) return true;
         if (state == TransitionState.TRIGGERED) return false;
         boolean hasEnoughResources = inputArcs.values().stream().allMatch(InputArc::test);
         state = hasEnoughResources ? TransitionState.ENABLED : TransitionState.DISABLED;

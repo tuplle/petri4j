@@ -39,6 +39,86 @@ class NetTest {
     }
 
     @Test
+    void shouldFireWeightedTransitionsInMatrixOrder() {
+        Net net = Net.fromIncidenceMatrix(new int[][]{{-2, 1}, {3, -3}, {0, 0}}, new long[]{2, 0, 5});
+        assertEquals(4, net.getArcs().size());
+        assertArrayEquals(new long[]{0, 3, 5}, net.fireTransition("t1"));
+        assertThrows(IllegalStateException.class, () -> net.fireTransition("t1"));
+        assertArrayEquals(new long[]{1, 0, 5}, net.fireTransition("t2"));
+    }
+
+    @Test
+    void shouldCheckInputWeightsOnTheFirstStateQuery() {
+        Net net = Net.fromIncidenceMatrix(new int[][]{{-1}}, new long[]{0});
+
+        assertArrayEquals(new long[]{0}, net.testState());
+        assertTrue(net.getEnabledTransitions().isEmpty());
+        assertThrows(IllegalStateException.class, () -> net.fireTransition("t1"));
+    }
+
+    @Test
+    void shouldEnableSourceTransitionsOnTheFirstStateQuery() {
+        Net net = Net.fromIncidenceMatrix(new int[][]{{1}}, new long[]{0});
+
+        assertArrayEquals(new long[]{0}, net.testState());
+        assertEquals(1, net.getEnabledTransitions().size());
+        assertArrayEquals(new long[]{1}, net.fireTransition("t1"));
+    }
+
+    @Test
+    void shouldReconnectMatrixArcsAfterPreparingForSerialization() {
+        Net net = Net.fromIncidenceMatrix(new int[][]{{-1}, {1}}, new long[]{1, 0});
+        net.testState();
+        net.makeSerializable();
+
+        assertArrayEquals(new long[]{0, 1}, net.fireTransition("t1"));
+        assertTrue(net.getEnabledTransitions().isEmpty());
+    }
+
+    @Test
+    void shouldRespectAnInputArcAddedAfterAStateQuery() {
+        Net net = Net.fromIncidenceMatrix(new int[][]{{0}, {1}}, new long[]{0, 0});
+        net.testState();
+        assertEquals(1, net.getEnabledTransitions().size());
+
+        Place input = net.getPlaces().get("p1");
+        net.addArc(new RegularInputArc("in", input, net.getTransitions().get("t1"), 1L));
+        net.testState();
+        assertTrue(net.getEnabledTransitions().isEmpty());
+        assertThrows(IllegalStateException.class, () -> net.fireTransition("t1"));
+
+        input.increase(1L);
+        assertArrayEquals(new long[]{0, 1}, net.fireTransition("t1"));
+    }
+
+    @Test
+    void shouldEnableTransitionsWithoutInputsAndKeepRowOrder() {
+        int[][] matrix = new int[12][1];
+        matrix[10][0] = 2;
+        long[] marking = {0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11};
+        Net net = Net.fromIncidenceMatrix(matrix, marking);
+        assertArrayEquals(marking, net.getMarking());
+        net.fireTransition("t1");
+        assertArrayEquals(new long[]{0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 14, 11}, net.fireTransition("t1"));
+    }
+
+    @Test
+    void shouldWidenInputWeightsBeforeNegating() {
+        Net net = Net.fromIncidenceMatrix(new int[][]{{Integer.MIN_VALUE}}, new long[]{2147483648L});
+        assertArrayEquals(new long[]{0}, net.fireTransition("t1"));
+    }
+
+    @Test
+    void shouldRejectInvalidMatricesAndMarkings() {
+        assertThrows(IllegalArgumentException.class, () -> Net.fromIncidenceMatrix(new int[0][], new long[0]));
+        assertThrows(IllegalArgumentException.class, () -> Net.fromIncidenceMatrix(new int[][]{{}}, new long[]{0}));
+        assertThrows(IllegalArgumentException.class, () -> Net.fromIncidenceMatrix(new int[][]{{1}, {1, 2}}, new long[2]));
+        assertThrows(IllegalArgumentException.class, () -> Net.fromIncidenceMatrix(new int[][]{{1}, null}, new long[2]));
+        assertThrows(IllegalArgumentException.class, () -> Net.fromIncidenceMatrix(new int[][]{{1}}, new long[2]));
+        assertThrows(IllegalArgumentException.class, () -> Net.fromIncidenceMatrix(new int[][]{{1}}, new long[]{-1}));
+    }
+
+    @Test
     void shouldCreateNet() {
         assertNotNull(testNet);
         assertEquals(NET_ID, testNet.getId());

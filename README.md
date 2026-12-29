@@ -39,6 +39,19 @@ Net net = parser.parse("my-petri-net.json");
 
 Net object is loaded and constructed synchronously. Only the actual petri net is read from the loaded format.
 
+### Building a net from an incidence matrix
+
+Use one row per place (`p1`, `p2`, ...) and one column per transition (`t1`, `t2`, ...).
+The initial marking gives the token counts in row order.
+
+```java
+Net net = Net.fromIncidenceMatrix(new int[][]{{-2}, {3}}, new long[]{2, 0});
+long[] marking = net.fireTransition("t1"); // [0, 3]
+```
+
+A negative entry consumes that many tokens, a positive entry produces them and zero adds no arc.
+Use explicit arcs for self-loops or special arc types. The signed difference alone cannot describe those.
+
 ## Reporting issues
 
 If you find a bug, let us know. First, please read our [Contribution guide](https://github.com/tuplle/petri4j/blob/master/CONTRIBUTING.md)
